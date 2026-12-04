@@ -2,9 +2,9 @@
 Contributors: stiofansisland, paoltaia, ayecode
 Donate link: https://www.ko-fi.com/stiofan
 Tags: geodirectory, geodirectory multilingual, localization, language, multilingual, translation, WPML
-Requires at least: 5.0
-Tested up to: 6.9
-Requires PHP: 5.6
+Requires at least: 6.0
+Tested up to: 7.2
+Requires PHP: 7.4
 Stable tag: 2.3.11
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
@@ -29,9 +29,9 @@ The plugin allows building your directory fully multilingual with [GeoDirectory]
 
 = Minimum Requirements =
 
-* WordPress 5.0 or later
+* WordPress 6.0 or later
 * GeoDirectory 2.3 or later - https://wordpress.org/plugins/geodirectory/
-* WPML 4.5 or later - https://wpml.org/
+* WPML 5.0 or later - https://wpml.org/
 
 GeoDirectory Multilingual supports all three WPML versions (Multilingual Blog, Multilingual CMS & Multilingual Agency).
 
@@ -42,11 +42,14 @@ Multilingual Blog is WPML basic version that allows only basic translations.
 Multilingual CMS or Multilingual Agency are WPML premium versions that allows advance translations features.
 
 Following WPML addons are supported with WPML premium version.
-* WPML Multilingual CMS 4.5 or later
-* WPML String Translation 3.2 or later (required for string translations)
-* WPML Media Translation 2.5 or later (required for media translations)
+* WPML Multilingual CMS 5.0 or later
+* WPML String Translation 5.0 or later (required for string translations)
+* WPML Media Translation 5.0 or later (required for media translations)
 
 == Changelog ==
+
+= 2.3.12 - TBD =
+* Show dismissible admin notice recommending GeoDirectory Multilingual when WPML is active - ADDED
 
 = 2.3.11 - 2026-01-22 =
 * Fix conflicts with fusion builder template query - FIXED
