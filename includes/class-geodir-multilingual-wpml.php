@@ -17,6 +17,20 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class GeoDir_Multilingual_WPML {
 
+	/**
+	 * Per-request cache of taxonomy link bases used by pre_term_link().
+	 *
+	 * @var array
+	 */
+	private static $term_link_bases = array();
+
+	/**
+	 * Per-request cache of translated taxonomy link bases used by pre_term_link().
+	 *
+	 * @var array
+	 */
+	private static $term_link_slugs = array();
+
 	public static function init() {
 		global $sitepress;
 
@@ -39,6 +53,7 @@ class GeoDir_Multilingual_WPML {
 		add_filter( 'geodir_cpt_template_pages', array( __CLASS__, 'cpt_template_pages' ), 10, 2 );
 		add_filter( 'post_type_archive_link', array( __CLASS__, 'post_type_archive_link' ), 1000, 2 );
 		add_filter( 'geodir_term_link', array( __CLASS__, 'term_link' ), 10, 3 );
+		add_filter( 'pre_term_link', array( __CLASS__, 'pre_term_link' ), 5, 2 );
 		add_filter( 'geodir_posts_join', array( __CLASS__, 'posts_join' ), 10, 2 );
 		add_filter( 'geodir_posts_where', array( __CLASS__, 'posts_where' ), 10, 2 );
 		add_filter( 'geodir_filter_widget_listings_join', array( __CLASS__, 'widget_posts_join' ), 10, 2 );
@@ -663,6 +678,133 @@ class GeoDir_Multilingual_WPML {
 		}
 
 		return $term_link;
+	}
+
+	/**
+	 * Replace the CPT slug in the GD term link permastruct with the WPML translated slug.
+	 *
+	 * @since 2.3.12
+	 *
+	 * @global object $sitepress Sitepress WPML object.
+	 *
+	 * @param string  $termlink The term link permastruct.
+	 * @param WP_Term $term     The term object.
+	 * @return string Filtered term link permastruct.
+	 */
+	public static function pre_term_link( $termlink, $term ) {
+		global $sitepress;
+
+		if ( empty( $termlink ) || ! is_string( $termlink ) || empty( $sitepress ) || ! ( $term instanceof WP_Term ) || strpos( $term->taxonomy, 'gd_' ) !== 0 ) {
+			return $termlink;
+		}
+
+		// Skip taxonomies that need no translation before any language lookup.
+		$base = self::get_term_link_base( $term->taxonomy );
+
+		if ( empty( $base ) ) {
+			return $termlink;
+		}
+
+		$language = self::get_language_for_element( (int) $term->term_taxonomy_id, 'tax_' . $term->taxonomy );
+
+		if ( empty( $language ) ) {
+			$language = self::get_current_language();
+		}
+
+		if ( empty( $language ) || ! is_string( $language ) ) {
+			return $termlink;
+		}
+
+		$replace = self::get_term_link_translated_base( $term->taxonomy, $base, $language );
+
+		if ( empty( $replace ) ) {
+			return $termlink;
+		}
+
+		// Match the taxonomy base.
+		$pos = strpos( '/' . $termlink, '/' . $base['tax_slug'] . '/' );
+
+		if ( $pos === false ) {
+			return $termlink;
+		}
+
+		return substr_replace( $termlink, $replace, $pos, strlen( $base['tax_slug'] ) );
+	}
+
+	/**
+	 * Get the untranslated link base of a GD taxonomy whose CPT has slug translation on.
+	 *
+	 * @since 2.3.12
+	 *
+	 * @param string $taxonomy Taxonomy name.
+	 * @return array|false Array of post_type, cpt_slug and tax_slug, or false if not translatable.
+	 */
+	private static function get_term_link_base( $taxonomy ) {
+		$key = get_current_blog_id() . ':' . $taxonomy;
+
+		if ( isset( self::$term_link_bases[ $key ] ) ) {
+			return self::$term_link_bases[ $key ];
+		}
+
+		$base         = false;
+		$taxonomy_obj = geodir_taxonomy_type( $taxonomy ) ? get_taxonomy( $taxonomy ) : false;
+
+		if ( ! empty( $taxonomy_obj ) && ! empty( $taxonomy_obj->rewrite['slug'] ) && ! empty( $taxonomy_obj->object_type ) ) {
+			$post_type = reset( $taxonomy_obj->object_type );
+
+			if ( geodir_is_gd_post_type( $post_type ) && self::is_translated_post_type( $post_type ) && self::is_slug_translation_on( $post_type ) ) {
+				// Same source GD uses to build the taxonomy rewrite slug.
+				$post_types = geodir_get_posttypes( 'array' );
+				$cpt_slug   = ! empty( $post_types[ $post_type ]['rewrite']['slug'] ) ? $post_types[ $post_type ]['rewrite']['slug'] : GeoDir_Post_types::get_rewrite_slug( $post_type );
+				$cpt_slug   = trim( (string) $cpt_slug, '/' );
+				$tax_slug   = trim( (string) $taxonomy_obj->rewrite['slug'], '/' );
+
+				// Taxonomy slug is "{cpt_slug}" or "{cpt_slug}/{category|tag base}".
+				if ( $cpt_slug !== '' && ( $tax_slug === $cpt_slug || strpos( $tax_slug, $cpt_slug . '/' ) === 0 ) ) {
+					$base = array(
+						'post_type' => $post_type,
+						'cpt_slug'  => $cpt_slug,
+						'tax_slug'  => $tax_slug,
+					);
+				}
+			}
+		}
+
+		self::$term_link_bases[ $key ] = $base;
+
+		return $base;
+	}
+
+	/**
+	 * Get the translated taxonomy link base for a language.
+	 *
+	 * @since 2.3.12
+	 *
+	 * @param string $taxonomy Taxonomy name.
+	 * @param array  $base     Taxonomy link base from get_term_link_base().
+	 * @param string $language Language code.
+	 * @return string|false Translated base, or false when unchanged or invalid.
+	 */
+	private static function get_term_link_translated_base( $taxonomy, $base, $language ) {
+		$key = get_current_blog_id() . ':' . $taxonomy . ':' . $language;
+
+		if ( isset( self::$term_link_slugs[ $key ] ) ) {
+			return self::$term_link_slugs[ $key ];
+		}
+
+		$translated = self::get_translated_cpt_slug( $base['cpt_slug'], $base['post_type'], $language );
+		$translated = is_string( $translated ) ? trim( $translated, '/' ) : '';
+
+		// Reject empty or unchanged slugs, and characters that do not belong in a URL path segment.
+		if ( $translated === '' || $translated === $base['cpt_slug'] || preg_match( '#[\x00-\x20\x7f<>"\'`\\\\?\#]#', $translated ) ) {
+			$replace = false;
+		} else {
+			$replace = $translated . substr( $base['tax_slug'], strlen( $base['cpt_slug'] ) );
+		}
+
+		self::$term_link_slugs[ $key ] = $replace;
+
+		return $replace;
 	}
 
 	/**
@@ -1614,7 +1756,7 @@ class GeoDir_Multilingual_WPML {
 	}
 
 	public static function get_post_type_slug( $post_type ) {
-		$post_type_object = geodir_post_type_object( $post_type );
+		$post_type_obj = geodir_post_type_object( $post_type );
 
 		$slug = GeoDir_Post_types::get_rewrite_slug( $post_type, $post_type_obj );
 
