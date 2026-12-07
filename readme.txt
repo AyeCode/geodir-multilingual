@@ -50,6 +50,7 @@ Following WPML addons are supported with WPML premium version.
 
 = 2.3.12 - TBD =
 * Show dismissible admin notice recommending GeoDirectory Multilingual when WPML is active - ADDED
+* Category and tag links show untranslated CPT slug in translated languages - FIXED
 
 = 2.3.11 - 2026-01-22 =
 * Fix conflicts with fusion builder template query - FIXED
