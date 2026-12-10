@@ -80,8 +80,6 @@ final class GeoDir_Multilingual {
 	 * @return void
 	 */
 	private function setup_constants() {
-		global $plugin_prefix;
-
 		if ( $this->is_request( 'test' ) ) {
 			$plugin_path = dirname( GEODIR_MULTILINGUAL_PLUGIN_FILE );
 		} else {

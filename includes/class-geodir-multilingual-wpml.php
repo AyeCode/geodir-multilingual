@@ -894,7 +894,6 @@ class GeoDir_Multilingual_WPML {
 	 * @since 1.0.0
 	 *
 	 * @global object $wpdb WordPress Database object.
-	 * @global string $plugin_prefix Geodirectory plugin table prefix.
 	 *
 	 * @param int $master_post_id Original Post ID.
 	 * @param int $tr_post_id Translation Post ID.
@@ -902,10 +901,10 @@ class GeoDir_Multilingual_WPML {
 	 * @return bool True for success, False for fail.
 	 */
 	public static function duplicate_post_details($master_post_id, $tr_post_id, $lang) {
-		global $wpdb, $plugin_prefix;
+		global $wpdb;
 
-		$post_type = get_post_type($master_post_id);
-		$post_table = $plugin_prefix . $post_type . '_detail';
+		$post_type  = get_post_type($master_post_id);
+		$post_table = geodir_db_cpt_table( $post_type );
 
 		$query = $wpdb->prepare("SELECT * FROM " . $post_table . " WHERE post_id = %d", array($master_post_id));
 		$data = (array)$wpdb->get_row($query);
@@ -1115,7 +1114,6 @@ class GeoDir_Multilingual_WPML {
 	 * @since 1.0.0
 	 *
 	 * @global object $wpdb WordPress Database object.
-	 * @global string $plugin_prefix Geodirectory plugin table prefix.
 	 *
 	 * @param int $master_comment_id Original Comment ID.
 	 * @param int $master_post_id Original Post ID.
@@ -1124,7 +1122,7 @@ class GeoDir_Multilingual_WPML {
 	 * @return bool True for success, False for fail.
 	 */
 	public static function duplicate_post_review($master_comment_id, $master_post_id, $tr_post_id, $lang) {
-		global $wpdb, $plugin_prefix, $sitepress;
+		global $wpdb, $sitepress;
 
 		$review = $wpdb->get_row($wpdb->prepare("SELECT * FROM " . GEODIR_REVIEW_TABLE . " WHERE comment_id=%d ORDER BY comment_id ASC", $master_comment_id), ARRAY_A);
 
@@ -1149,7 +1147,7 @@ class GeoDir_Multilingual_WPML {
 		$review['post_id'] = $tr_post_id;
 
 		if ( GeoDir_Post_types::supports( $post_type, 'location' ) ) {
-			$post_table = $plugin_prefix . $post_type . '_detail';
+			$post_table = geodir_db_cpt_table( $post_type );
 
 			$translated_post = $wpdb->get_row($wpdb->prepare("SELECT latitude, longitude, city, region, country FROM " . $post_table . " WHERE post_id = %d", $tr_post_id), ARRAY_A);
 

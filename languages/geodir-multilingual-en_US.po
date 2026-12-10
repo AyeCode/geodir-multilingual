@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: GeoDirectory Multilingual 2.3.11\n"
+"Project-Id-Version: GeoDirectory Multilingual 2.3.12\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-01-22 20:24+0530\n"
-"PO-Revision-Date: 2026-01-22 20:24+0530\n"
+"POT-Creation-Date: 2026-12-10 18:56+0530\n"
+"PO-Revision-Date: 2026-12-10 18:56+0530\n"
 "Last-Translator: \n"
 "Language-Team: AyeCode Ltd <contact@ayecode.io>\n"
 "Language: en_US\n"
@@ -34,10 +34,6 @@ msgid ""
 "translation."
 msgstr ""
 
-#: includes/admin/class-geodir-multilingual-admin.php:89
-msgid "GeoDirectory"
-msgstr ""
-
 #: includes/class-geodir-multilingual-wpml-config.php:37
 msgid "Update WPML Configuration File"
 msgstr ""
@@ -50,85 +46,85 @@ msgstr ""
 msgid "This will update WPML configuration(wpml-config.xml) file."
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1190
+#: includes/class-geodir-multilingual-wpml.php:1344
 msgid "Translate Listing"
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1192
-#: includes/class-geodir-multilingual-wpml.php:1298
+#: includes/class-geodir-multilingual-wpml.php:1346
+#: includes/class-geodir-multilingual-wpml.php:1452
 msgid "Language"
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1192
-#: includes/class-geodir-multilingual-wpml.php:1298
+#: includes/class-geodir-multilingual-wpml.php:1346
+#: includes/class-geodir-multilingual-wpml.php:1452
 msgid "Translate"
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1204
-#: includes/class-geodir-multilingual-wpml.php:1310
+#: includes/class-geodir-multilingual-wpml.php:1358
+#: includes/class-geodir-multilingual-wpml.php:1464
 msgid "(duplicate)"
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1205
-#: includes/class-geodir-multilingual-wpml.php:1252
-#: includes/class-geodir-multilingual-wpml.php:1311
-#: includes/class-geodir-multilingual-wpml.php:1358
+#: includes/class-geodir-multilingual-wpml.php:1359
+#: includes/class-geodir-multilingual-wpml.php:1406
+#: includes/class-geodir-multilingual-wpml.php:1465
+#: includes/class-geodir-multilingual-wpml.php:1512
 msgid "Disable the WPML duplication translation to translate independently."
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1205
-#: includes/class-geodir-multilingual-wpml.php:1252
-#: includes/class-geodir-multilingual-wpml.php:1311
-#: includes/class-geodir-multilingual-wpml.php:1358
+#: includes/class-geodir-multilingual-wpml.php:1359
+#: includes/class-geodir-multilingual-wpml.php:1406
+#: includes/class-geodir-multilingual-wpml.php:1465
+#: includes/class-geodir-multilingual-wpml.php:1512
 msgid "Translate Independently"
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1216
-#: includes/class-geodir-multilingual-wpml.php:1322
+#: includes/class-geodir-multilingual-wpml.php:1370
+#: includes/class-geodir-multilingual-wpml.php:1476
 msgid "Create duplicate"
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1223
-#: includes/class-geodir-multilingual-wpml.php:1329
+#: includes/class-geodir-multilingual-wpml.php:1377
+#: includes/class-geodir-multilingual-wpml.php:1483
 msgid "Duplicate"
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1251
-#: includes/class-geodir-multilingual-wpml.php:1357
+#: includes/class-geodir-multilingual-wpml.php:1405
+#: includes/class-geodir-multilingual-wpml.php:1511
 #, php-format
 msgid ""
 "This post is a duplicate of %s and it is translated via WPML duplicate "
 "translation."
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1320
+#: includes/class-geodir-multilingual-wpml.php:1474
 msgid "Translated"
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1391
+#: includes/class-geodir-multilingual-wpml.php:1554
 msgid "Translation can be done from original listing only."
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1394
+#: includes/class-geodir-multilingual-wpml.php:1557
 msgid "You are not allowed to translate this listing."
 msgstr ""
 
-#: includes/class-geodir-multilingual-wpml.php:1423
-#: includes/class-geodir-multilingual-wpml.php:1426
+#: includes/class-geodir-multilingual-wpml.php:1586
+#: includes/class-geodir-multilingual-wpml.php:1589
 msgid "You are not allowed to manage translation for this listing."
 msgstr ""
 
-#: includes/class-geodir-multilingual.php:129
+#: includes/class-geodir-multilingual.php:127
 msgid ""
 "GeoDirectory plugin is required for the GeoDirectory Multilingual plugin to "
 "work properly."
 msgstr ""
 
-#: includes/class-geodir-multilingual.php:141
+#: includes/class-geodir-multilingual.php:139
 msgid ""
 "Your version of PHP is below the minimum PHP version required by "
 "GeoDirectory Multilingual. Please contact your host and request that your "
-"version be upgraded to 5.5 or later."
+"version be upgraded to 7.4 or later."
 msgstr ""
 
 #: includes/functions.php:32
