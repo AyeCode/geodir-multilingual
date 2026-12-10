@@ -66,6 +66,10 @@ class GeoDir_Multilingual_Admin {
 	}
 
 	public static function sanatize_post_type( $data, $post_type, $request ) {
+		if ( ! is_array( $data ) || empty( $post_type ) ) {
+			return $data;
+		}
+
 		$wpml_duplicate = ! empty( $request['wpml_duplicate'] ) ? 1 : 0;
 		$data[ $post_type ]['wpml_duplicate'] = $wpml_duplicate;
 		return $data;
@@ -81,14 +85,9 @@ class GeoDir_Multilingual_Admin {
 	 * Enqueue scripts.
 	 */
 	public static function admin_scripts() {
-		global $post, $pagenow;
+		global $pagenow;
 
-		$screen         = get_current_screen();
-		$screen_id      = $screen ? $screen->id : '';
-		$page 			= ! empty( $_GET['page'] ) ? $_GET['page'] : '';
-		$gd_screen_id 	= sanitize_title( __( 'GeoDirectory', 'geodirectory' ) );
-
-		$suffix       	= defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
+		$suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 		
 		// Register scripts
 		wp_register_script( 'geodir-multilingual', GEODIR_MULTILINGUAL_PLUGIN_URL . '/assets/js/script' . $suffix . '.js', array( 'jquery', 'geodir-admin-script' ), GEODIR_MULTILINGUAL_VERSION );
@@ -99,5 +98,3 @@ class GeoDir_Multilingual_Admin {
 		}
 	}
 }
-
-return new GeoDir_Multilingual_Admin();

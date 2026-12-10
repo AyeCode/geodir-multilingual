@@ -175,9 +175,16 @@ class GeoDir_Multilingual_WPML_Config {
 	public static function get_custom_fields( $post_types = array() ) {
 		global $wpdb;
 
-		$post_types = ! empty( $post_types ) ? $post_types : array_keys( geodir_get_posttypes( 'array' ) );
+		$post_types = ! empty( $post_types ) ? (array) $post_types : array_keys( geodir_get_posttypes( 'array' ) );
+		$post_types = array_values( array_filter( array_map( 'sanitize_key', $post_types ) ) );
 
-		$fields = $wpdb->get_results( "SELECT * FROM `" . GEODIR_CUSTOM_FIELDS_TABLE . "` WHERE is_active = 1 AND post_type IN ( '" . implode( "', '", $post_types ) . "' ) GROUP BY htmlvar_name ORDER BY sort_order ASC" );
+		if ( empty( $post_types ) ) {
+			return apply_filters( 'geodir_wpml_generate_xml_custom_fields', array(), array() );
+		}
+
+		$placeholders = implode( ', ', array_fill( 0, count( $post_types ), '%s' ) );
+
+		$fields = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM `" . GEODIR_CUSTOM_FIELDS_TABLE . "` WHERE is_active = 1 AND post_type IN ( {$placeholders} ) GROUP BY htmlvar_name ORDER BY sort_order ASC", $post_types ) );
 
 		$_fields = array();
 
@@ -266,12 +273,16 @@ class GeoDir_Multilingual_WPML_Config {
 	}
 
 	public static function wpml_tm_translation_job_data( $package, $post ) {
-		if ( geodir_is_gd_post_type( $post->post_type ) ) {
-			$tp = new WPML_Element_Translation_Package();
+		if ( ! empty( $post->post_type ) && geodir_is_gd_post_type( $post->post_type ) ) {
+			$tp         = new WPML_Element_Translation_Package();
 
 			$package_id = geodir_get_post_package_id( (int) $post->ID, $post->post_type );
-			$fields = geodir_post_custom_fields( $package_id, 'all', $post->post_type );
-			$gd_post = geodir_get_post_info( (int) $post->ID );
+			$fields     = geodir_post_custom_fields( $package_id, 'all', $post->post_type );
+			$gd_post    = geodir_get_post_info( (int) $post->ID );
+
+			if ( empty( $fields ) || ! is_array( $fields ) || empty( $gd_post ) ) {
+				return $package;
+			}
 
 			foreach ( $fields as $key => $field ) {
 				$name = $field['name'];
@@ -308,7 +319,7 @@ class GeoDir_Multilingual_WPML_Config {
 					$package['contents'][ 'field-' . $name ] = $contents;
 
 					if ( $name == 'post_category' ) {
-						$contents['data'] = $tp->encode_field_data( $gd_post->default_category, 'base64' );
+						$contents['data'] = $tp->encode_field_data( ( isset( $gd_post->default_category ) ? $gd_post->default_category : '' ), 'base64' );
 						$package['contents'][ 'field-default_category' ] = $contents;
 					} else if ( $name == 'street' ) {
 						$address_fields = array( 'street2', 'city', 'region', 'country', 'neighbourhood', 'zip', 'latitude', 'longitude', 'mapview', 'mapzoom' );
@@ -352,7 +363,7 @@ class GeoDir_Multilingual_WPML_Config {
 	public static function wpml_pre_save_pro_translation( $postarr, $job ) {
 		global $wpdb, $iclTranslationManagement;
 
-		if ( ! geodir_is_gd_post_type( $postarr['post_type'] ) ) {
+		if ( empty( $postarr['post_type'] ) || ! geodir_is_gd_post_type( $postarr['post_type'] ) ) {
 			return $postarr;
 		}
 
@@ -360,7 +371,12 @@ class GeoDir_Multilingual_WPML_Config {
 
 		$element_type_prefix = $iclTranslationManagement->get_element_type_prefix_from_job( $job );
 		$original_post       = $iclTranslationManagement->get_post( $job->original_doc_id, $element_type_prefix );
-		$original_gd_post     = geodir_get_post_info( (int) $original_post->ID );
+
+		if ( empty( $original_post->ID ) ) {
+			return $postarr;
+		}
+
+		$original_gd_post = geodir_get_post_info( (int) $original_post->ID );
 
 		foreach ( $job->elements as $_field ) {
 			$field_type = $_field->field_type;
@@ -399,7 +415,10 @@ class GeoDir_Multilingual_WPML_Config {
 			}
 
 			$postarr['tax_input'][$postarr['post_type'] . 'category'] = $post_category;
-			$postarr['default_category'] = (int) apply_filters( 'translate_object_id', absint( $original_gd_post->default_category ), $postarr['post_type'] . 'category', false, $job->language_code );
+
+			if ( ! empty( $original_gd_post->default_category ) ) {
+				$postarr['default_category'] = (int) apply_filters( 'translate_object_id', absint( $original_gd_post->default_category ), $postarr['post_type'] . 'category', false, $job->language_code );
+			}
 
 			unset( $postarr['post_category'] );
 		}
@@ -416,7 +435,9 @@ class GeoDir_Multilingual_WPML_Config {
 					if ( ! is_null( $tr_id ) ) {
 						$translated_term = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} x ON x.term_id = t.term_id WHERE t.term_id = %d AND x.taxonomy = %s", $tr_id, $taxonomy ) );
 
-						$term_names[] = $translated_term->name;
+						if ( ! empty( $translated_term ) ) {
+							$term_names[] = $translated_term->name;
+						}
 					}
 				}
 			}
@@ -445,6 +466,10 @@ class GeoDir_Multilingual_WPML_Config {
 		$element_type_prefix = $iclTranslationManagement->get_element_type_prefix_from_job( $job );
 		$original_post = $iclTranslationManagement->get_post( $job->original_doc_id, $element_type_prefix );
 
+		if ( empty( $original_post->ID ) ) {
+			return;
+		}
+
 		// Duplicate post images
 		GeoDir_Multilingual_WPML::duplicate_post_images( $original_post->ID, $new_post_id, $job->language_code, true );
 
@@ -454,9 +479,9 @@ class GeoDir_Multilingual_WPML_Config {
 
 	public static function decode_field_data( $data, $format ) {
 		if ( $format == 'base64' ) {
-			$data = base64_decode( $data );
+			$data = base64_decode( (string) $data );
 		} elseif ( $format == 'csv_base64' ) {
-			$exp = explode( ',', $data );
+			$exp = explode( ',', (string) $data );
 			foreach ( $exp as $k => $e ) {
 				$exp[ $k ] = base64_decode( trim( $e, '"' ) );
 			}

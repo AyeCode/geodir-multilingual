@@ -5,7 +5,7 @@ Tags: geodirectory, geodirectory multilingual, localization, language, multiling
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.3.11
+Stable tag: 2.3.12
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -48,9 +48,10 @@ Following WPML addons are supported with WPML premium version.
 
 == Changelog ==
 
-= 2.3.12 - TBD =
+= 2.3.12 - 2026-12-10 =
 * Show dismissible admin notice recommending GeoDirectory Multilingual when WPML is active - ADDED
 * Category and tag links show untranslated CPT slug in translated languages - FIXED
+* Improved security with better input validation, sanitization, output escaping - FIXED/SECURITY
 
 = 2.3.11 - 2026-01-22 =
 * Fix conflicts with fusion builder template query - FIXED

@@ -57,7 +57,7 @@ final class GeoDir_Multilingual {
 				return self::$instance;
 			}
 
-			if ( version_compare( PHP_VERSION, '5.5', '<' ) ) {
+			if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
 				add_action( 'admin_notices', array( self::$instance, 'php_version_notice' ) );
 
 				return self::$instance;
@@ -80,8 +80,6 @@ final class GeoDir_Multilingual {
 	 * @return void
 	 */
 	private function setup_constants() {
-		global $plugin_prefix;
-
 		if ( $this->is_request( 'test' ) ) {
 			$plugin_path = dirname( GEODIR_MULTILINGUAL_PLUGIN_FILE );
 		} else {
@@ -126,11 +124,11 @@ final class GeoDir_Multilingual {
 	 * @return void
 	 */
 	public static function geodirectory_notice() {
-		echo '<div class="error"><p>' . __( 'GeoDirectory plugin is required for the GeoDirectory Multilingual plugin to work properly.', 'geodir-multilingual' ) . '</p></div>';
+		echo '<div class="error"><p>' . esc_html__( 'GeoDirectory plugin is required for the GeoDirectory Multilingual plugin to work properly.', 'geodir-multilingual' ) . '</p></div>';
 	}
 
 	/**
-	 * Show a warning to sites running PHP < 5.5
+	 * Show a warning to sites running PHP < 7.4
 	 *
 	 * @static
 	 * @access private
@@ -138,7 +136,7 @@ final class GeoDir_Multilingual {
 	 * @return void
 	 */
 	public static function php_version_notice() {
-		echo '<div class="error"><p>' . __( 'Your version of PHP is below the minimum PHP version required by GeoDirectory Multilingual. Please contact your host and request that your version be upgraded to 5.5 or later.', 'geodir-multilingual' ) . '</p></div>';
+		echo '<div class="error"><p>' . esc_html__( 'Your version of PHP is below the minimum PHP version required by GeoDirectory Multilingual. Please contact your host and request that your version be upgraded to 7.4 or later.', 'geodir-multilingual' ) . '</p></div>';
 	}
 
 	/**
