@@ -143,6 +143,7 @@ class GeoDir_Multilingual_WPML {
 		add_action( 'geodir_import_post_before',  array( __CLASS__, 'import_post_before' ), 10, 1 );
 		add_action( 'geodir_import_post_after',  array( __CLASS__, 'import_post_after' ), 10, 2 );
 		add_filter( 'geodir_save_post_temp_data',  array( __CLASS__, 'save_post_temp_data' ), 1, 3 );
+		add_filter( 'geodir_save_post_protected_fields',  array( __CLASS__, 'save_post_protected_fields' ), 10, 2 );
 		
 		add_action( 'template_redirect',  array( __CLASS__, 'on_template_redirect' ), 99 );
 
@@ -385,7 +386,7 @@ class GeoDir_Multilingual_WPML {
 					$slash_helper = new WPML_Slash_Management();
 					$post_type_object = get_post_type_object( $post_type );
 
-					if ( isset( $post_type_object->rewrite ) ) {
+					if ( ! empty( $post_type_object->rewrite ) && is_array( $post_type_object->rewrite ) && ! empty( $post_type_object->rewrite['slug'] ) ) {
 						$slug = trim( $post_type_object->rewrite['slug'], '/' );
 					} else {
 						$slug = $post_type_object->name;
@@ -413,7 +414,9 @@ class GeoDir_Multilingual_WPML {
 				$post_type = ! empty( $_REQUEST['stype'] ) ? sanitize_text_field( $_REQUEST['stype'] ) : '';
 				$categories = ! empty( $_REQUEST['spost_category'] ) ? $_REQUEST['spost_category'] : NULL;
 				if ( is_array( $categories ) ) {
-					$categories = array_values( $categories );
+					$categories = array_values( array_map( 'absint', $categories ) );
+				} elseif ( $categories !== NULL ) {
+					$categories = absint( $categories );
 				}
 
 				$is_add_listing = false;
@@ -460,9 +463,9 @@ class GeoDir_Multilingual_WPML {
 					if ( ! empty( $categories ) && ! empty( $post_type ) ) {
 						$is_array = is_array( $categories ) ? true : false;
 
-						$translate_categories = apply_filters( 'geodir_filter_query_var_categories', $categories, $post_type );
+						$translate_categories = apply_filters( 'geodir_filter_query_var_categories', ( $is_array ? $categories : array( $categories ) ), $post_type );
 
-						if ( ! empty( $translate_categories ) ) {
+						if ( ! empty( $translate_categories ) && is_array( $translate_categories ) ) {
 							$translate_values[ $lang['code'] ]['spost_category'] = $is_array ? $translate_categories : $translate_categories[0];
 						}
 					}
@@ -503,10 +506,11 @@ class GeoDir_Multilingual_WPML {
 
 				// 4. pass GET parameters
 				$parameters_copied = apply_filters( 'icl_lang_sel_copy_parameters', array_map( 'trim', explode( ',', wpml_get_setting_filter( '', 'icl_lang_sel_copy_parameters' ) ) ) );
+				$gets_passed = array();
 				if ( $parameters_copied ) {
 					foreach ( $_GET as $k => $v ) {
 						if ( in_array( $k, $parameters_copied ) ) {
-							$gets_passed[ $k ] = $v;
+							$gets_passed[ $k ] = map_deep( wp_unslash( $v ), 'sanitize_text_field' );
 						}
 					}
 				}
@@ -524,7 +528,7 @@ class GeoDir_Multilingual_WPML {
 								$set_params[ $k ] = $v;
 							}
 
-							$w_active_languages[ $code ][ 'url' ] = add_query_arg( $set_params, $w_active_languages[ $code ][ 'url' ] );
+							$w_active_languages[ $code ][ 'url' ] = add_query_arg( urlencode_deep( $set_params ), $w_active_languages[ $code ][ 'url' ] );
 						}
 					}
 				}
@@ -655,6 +659,11 @@ class GeoDir_Multilingual_WPML {
 		$post_types = geodir_get_posttypes('array');
 		$post_type = str_replace("category","",$taxonomy);
 		$post_type = str_replace("_tags","",$post_type);
+
+		if ( empty( $post_types[ $post_type ]['rewrite']['slug'] ) ) {
+			return $term_link;
+		}
+
 		$slug = $post_types[$post_type]['rewrite']['slug'];
 
 		if ( is_post_type_translated( $post_type ) && self::is_slug_translation_on( $post_type ) ) {
@@ -950,8 +959,10 @@ class GeoDir_Multilingual_WPML {
 						$translated_term = $wpdb->get_row($wpdb->prepare("
 							SELECT * FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} x ON x.term_id = t.term_id WHERE t.term_id = %d AND x.taxonomy = %s", $tr_id, $taxonomy));
 
-						$terms_array[] = $translated_term->term_id;
-						$term_names[] = $translated_term->name;
+						if ( ! empty( $translated_term ) ) {
+							$terms_array[] = $translated_term->term_id;
+							$term_names[] = $translated_term->name;
+						}
 					}
 				}
 
@@ -959,11 +970,13 @@ class GeoDir_Multilingual_WPML {
 					$terms_array = array_unique( array_map( 'intval', $terms_array ) );
 				}
 
+				$terms_array = array_values( $terms_array );
+
 				wp_set_post_terms($tr_post_id, $terms_array, $taxonomy);
 
 				if ( $taxonomy == $post_type . 'category' ) {
-					geodir_save_post_meta( $tr_post_id, 'post_category',  ','. implode( ',', $terms_array ) . ',' );
-					geodir_save_post_meta( $tr_post_id, 'default_category', $terms_array[0] );
+					geodir_save_post_meta( $tr_post_id, 'post_category', ( ! empty( $terms_array ) ? ','. implode( ',', $terms_array ) . ',' : '' ) );
+					geodir_save_post_meta( $tr_post_id, 'default_category', ( ! empty( $terms_array ) ? (int) $terms_array[0] : 0 ) );
 				} else if ( $taxonomy == $post_type . '_tags' ) {
 					geodir_save_post_meta( $tr_post_id, 'post_tags', implode( ',', $term_names ) );
 				}
@@ -1118,6 +1131,9 @@ class GeoDir_Multilingual_WPML {
 		if (empty($review)) {
 			return false;
 		}
+
+		$post_type = get_post_type( $master_post_id );
+
 		if ($review['post_id'] != $master_post_id) {
 			$wpdb->query($wpdb->prepare("UPDATE " . GEODIR_REVIEW_TABLE . " SET post_id=%d WHERE comment_id=%d", $master_post_id, $master_comment_id));
 			GeoDir_Comments::update_post_rating($master_post_id, $post_type);
@@ -1131,8 +1147,6 @@ class GeoDir_Multilingual_WPML {
 
 		$review['comment_id'] = $tr_comment_id;
 		$review['post_id'] = $tr_post_id;
-
-		$post_type = get_post_type($master_post_id);
 
 		if ( GeoDir_Post_types::supports( $post_type, 'location' ) ) {
 			$post_table = $plugin_prefix . $post_type . '_detail';
@@ -1162,7 +1176,7 @@ class GeoDir_Multilingual_WPML {
 			
 			if (defined('GEODIR_REVIEWRATING_VERSION') && geodir_get_option('rr_enable_rate_comment') && $sitepress->get_setting('sync_comments_on_duplicates')) {
 				$wpdb->query($wpdb->prepare("DELETE FROM " . GEODIR_COMMENTS_REVIEWS_TABLE . " WHERE comment_id = %d", array($tr_comment_id)));
-				$likes = $wpdb->get_results($wpdb->prepare("SELECT * FROM " . GEODIR_COMMENTS_REVIEWS_TABLE . " WHERE comment_id=%d ORDER BY like_date ASC", $master_comment_id, $tr_post_id), ARRAY_A);
+				$likes = $wpdb->get_results($wpdb->prepare("SELECT * FROM " . GEODIR_COMMENTS_REVIEWS_TABLE . " WHERE comment_id=%d ORDER BY like_date ASC", $master_comment_id), ARRAY_A);
 
 				if (!empty($likes)) {
 					foreach ($likes as $like) {
@@ -1228,7 +1242,7 @@ class GeoDir_Multilingual_WPML {
 	public static function sync_comment( $comment_id ) {
 		global $wpdb, $sitepress, $gd_wpml_posttypes;
 
-		if (empty($gd_post_types)) {
+		if (empty($gd_wpml_posttypes) || ! is_array($gd_wpml_posttypes)) {
 			$gd_wpml_posttypes = geodir_get_posttypes();
 		}
 
@@ -1349,25 +1363,25 @@ class GeoDir_Multilingual_WPML {
 							} else {
 								$needs_translation = true;
 							}
-							
-							$wpml_content .= '<tr><td style="padding:4px">' . $lang['english_name'] . $duplicates_text . '</td><td>&nbsp;</td><td style="text-align:center;">';
-							
+
+							$wpml_content .= '<tr><td style="padding:4px">' . esc_html( $lang['english_name'] ) . $duplicates_text . '</td><td>&nbsp;</td><td style="text-align:center;">';
+
 							if ( $translated ) {
 								$wpml_content .= '<i class="fa fa-check" style="color:orange"></i>';
 							} else {
-								$wpml_content .= '<input name="gd_icl_dup[]" value="' . $lang_code . '" title="' . esc_attr__( 'Create duplicate', 'geodir-multilingual' ) . '" type="checkbox">';
+								$wpml_content .= '<input name="gd_icl_dup[]" value="' . esc_attr( $lang_code ) . '" title="' . esc_attr__( 'Create duplicate', 'geodir-multilingual' ) . '" type="checkbox">';
 							}
-							
+
 							$wpml_content .= '</td></tr>';
 						}
-						
+
 						if ( $needs_translation ) {
-							$wpml_content .= '<tr><td colspan="3" style="text-align:right"><i style="display:none" class="fas fa-sync fa-spin"></i> <button data-nonce="' . esc_attr( wp_create_nonce( 'geodir-duplicate-post' ) ) . '" data-post-id="' . $post_id . '" id="gd_make_duplicates" class="button-secondary">' . __( 'Duplicate', 'geodir-multilingual' ) . '</button></td></tr>';
+							$wpml_content .= '<tr><td colspan="3" style="text-align:right"><i style="display:none" class="fas fa-sync fa-spin"></i> <button data-nonce="' . esc_attr( wp_create_nonce( 'geodir-duplicate-post' ) ) . '" data-post-id="' . absint( $post_id ) . '" id="gd_make_duplicates" class="button-secondary">' . __( 'Duplicate', 'geodir-multilingual' ) . '</button></td></tr>';
 						}
-						
+
 						$wpml_content .= '</tbody></table>';
 						$wpml_content .= '</div>';
-						
+
 						$content .= $wpml_content;
 					}
 				}
@@ -1390,7 +1404,7 @@ class GeoDir_Multilingual_WPML {
 						$duplicates = $sitepress->get_duplicates( $post_id );
 						
 						$content .= '<div class="geodir-company_info gd-detail-duplicate">';
-						$content .= wp_sprintf( __( 'This post is a duplicate of %s and it is translated via WPML duplicate translation.', 'geodir-multilingual' ), '<a href="' . esc_url( get_permalink( $original_post_id ) ) . '" target="_blank">' . get_the_title( $original_post_id ) . '</a>' );
+						$content .= wp_sprintf( __( 'This post is a duplicate of %s and it is translated via WPML duplicate translation.', 'geodir-multilingual' ), '<a href="' . esc_url( get_permalink( $original_post_id ) ) . '" target="_blank">' . esc_html( get_the_title( $original_post_id ) ) . '</a>' );
 						$content .= '<br><br><a href="javascript:void(0)" title="' . esc_attr__( 'Disable the WPML duplication translation to translate independently.', 'geodir-multilingual' ) . '" class="geodir-tr-independent button button-secondary" data-post-id="' . absint( $post_id ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'geodir_check_duplicates' ) ) . '" data-reload=1>' . __( 'Translate Independently', 'geodir-multilingual' ) . '</a>&nbsp;<i style="display:none" class="fas fa-sync fa-spin"></i>';
 						$content .= '</div>';
 					}
@@ -1456,19 +1470,19 @@ class GeoDir_Multilingual_WPML {
 								$needs_translation = true;
 							}
 
-							$wpml_content .= '<tr><td>' . $lang['english_name'] . $duplicates_text . '</td><td class="text-center">';
+							$wpml_content .= '<tr><td>' . esc_html( $lang['english_name'] ) . $duplicates_text . '</td><td class="text-center">';
 
 							if ( $translated ) {
 								$wpml_content .= '<span title="' . esc_attr__( 'Translated', 'geodir-multilingual' ) . '"><i class="fa fa-check text-success" aria-hidden="true"></i></span>';
 							} else {
-								$wpml_content .= '<input name="gd_icl_dup[]" aria-label="' . esc_attr__( 'Create duplicate', 'geodir-multilingual' ) . '" value="' . $lang_code . '" title="' . esc_attr__( 'Create duplicate', 'geodir-multilingual' ) . '" type="checkbox">';
+								$wpml_content .= '<input name="gd_icl_dup[]" aria-label="' . esc_attr__( 'Create duplicate', 'geodir-multilingual' ) . '" value="' . esc_attr( $lang_code ) . '" title="' . esc_attr__( 'Create duplicate', 'geodir-multilingual' ) . '" type="checkbox">';
 							}
 
 							$wpml_content .= '</td></tr>';
 						}
 
 						if ( $needs_translation ) {
-							$wpml_content .= '<tr><td></td><td class="text-center"><button data-nonce="' . esc_attr( wp_create_nonce( 'geodir-duplicate-post' ) ) . '" data-post-id="' . $post_id . '" id="gd_make_duplicates" class="btn btn-sm btn-primary"><i style="display:none" class="fas fa-sync fa-spin ' . ( $aui_bs5 ? 'me-1' : 'mr-1' ) . '" aria-hidden="true"></i>' . __( 'Duplicate', 'geodir-multilingual' ) . '</button></td></tr>';
+							$wpml_content .= '<tr><td></td><td class="text-center"><button data-nonce="' . esc_attr( wp_create_nonce( 'geodir-duplicate-post' ) ) . '" data-post-id="' . absint( $post_id ) . '" id="gd_make_duplicates" class="btn btn-sm btn-primary"><i style="display:none" class="fas fa-sync fa-spin ' . ( $aui_bs5 ? 'me-1' : 'mr-1' ) . '" aria-hidden="true"></i>' . __( 'Duplicate', 'geodir-multilingual' ) . '</button></td></tr>';
 						}
 
 						$wpml_content .= '</tbody></table>';
@@ -1496,7 +1510,7 @@ class GeoDir_Multilingual_WPML {
 						$duplicates = $sitepress->get_duplicates( $post_id );
 						
 						$content .= '<div class="geodir-company_info gd-detail-duplicate">';
-						$content .= wp_sprintf( __( 'This post is a duplicate of %s and it is translated via WPML duplicate translation.', 'geodir-multilingual' ), '<a href="' . esc_url( get_permalink( $original_post_id ) ) . '" target="_blank">' . get_the_title( $original_post_id ) . '</a>' );
+						$content .= wp_sprintf( __( 'This post is a duplicate of %s and it is translated via WPML duplicate translation.', 'geodir-multilingual' ), '<a href="' . esc_url( get_permalink( $original_post_id ) ) . '" target="_blank">' . esc_html( get_the_title( $original_post_id ) ) . '</a>' );
 						$content .= '<a href="javascript:void(0)" title="' . esc_attr__( 'Disable the WPML duplication translation to translate independently.', 'geodir-multilingual' ) . '" class="geodir-tr-independent btn btn-secondary btn-sm clear-both mt-3" data-post-id="' . absint( $post_id ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'geodir_check_duplicates' ) ) . '" data-reload=1><i style="display:none" class="fas fa-sync fa-spin ' . ( $aui_bs5 ? 'me-1' : 'mr-1' ) . '"></i>' . __( 'Translate Independently', 'geodir-multilingual' ) . '</a>';
 						$content .= '</div>';
 					}
@@ -1511,21 +1525,30 @@ class GeoDir_Multilingual_WPML {
 		check_ajax_referer( 'geodir-duplicate-post', 'security' );
 
 		$post_id = !empty( $_REQUEST['post_id'] ) ? absint( $_REQUEST['post_id'] ) : 0;
-		$langs = !empty( $_REQUEST['dups'] ) ? explode( ',', sanitize_text_field( $_REQUEST['dups'] ) ) : array();
+		$langs = ! empty( $_REQUEST['dups'] ) && is_scalar( $_REQUEST['dups'] ) ? explode( ',', sanitize_text_field( wp_unslash( $_REQUEST['dups'] ) ) ) : array();
+		$langs = array_filter( array_map( 'trim', $langs ) );
 
 		try {
 			$data = array();
 			if ( !empty( $post_id ) && !empty( $langs ) ) {
 				if ( self::is_duplicate_allowed( $post_id ) ) {
 					global $sitepress;
-					
+
 					$element_type = 'post_' . get_post_type( $post_id );
 					$master_post_id = $sitepress->get_original_element_id( $post_id, $element_type, false, true );
-					
+
 					if ( $master_post_id == $post_id ) {
 						$_REQUEST['icl_ajx_action'] = 'make_duplicates';
-						
+
+						$active_languages = array_keys( (array) $sitepress->get_active_languages() );
+						$post_language = $sitepress->get_language_for_element( $post_id, $element_type );
+
 						foreach ( $langs as $lang ) {
+							// Allow only active languages other than the original post language.
+							if ( ! in_array( $lang, $active_languages, true ) || $lang === $post_language ) {
+								continue;
+							}
+
 							$return = $sitepress->make_duplicate( $master_post_id, $lang );
 						}
 						$data['done'] = true;
@@ -1658,6 +1681,26 @@ class GeoDir_Multilingual_WPML {
 		 * @param int $post_id The post ID.
 		 */
 		return apply_filters( 'geodir_multilingual_wpml_is_translate_independently_allowed', $allowed, $post_id );
+	}
+
+	/**
+	 * Check whether a language code is an active WPML language.
+	 *
+	 * @since 2.3.12
+	 *
+	 * @param string $lang Language code.
+	 * @return bool True when active.
+	 */
+	public static function is_active_language( $lang ) {
+		global $sitepress;
+
+		if ( empty( $lang ) || ! is_string( $lang ) || empty( $sitepress ) ) {
+			return false;
+		}
+
+		$languages = $sitepress->get_active_languages();
+
+		return ! empty( $languages ) && is_array( $languages ) && isset( $languages[ $lang ] );
 	}
 
 	/**
@@ -1965,7 +2008,7 @@ class GeoDir_Multilingual_WPML {
 		}
 
 		if ( is_post_type_translated( $post_type ) && ( $post_lang = self::get_post_language( $post_ID ) ) ) {
-			$where .= " AND icl_t.language_code = '" . $post_lang . "'";
+			$where .= $wpdb->prepare( " AND icl_t.language_code = %s", $post_lang );
 		}
 
 		return $where;
@@ -1993,7 +2036,7 @@ class GeoDir_Multilingual_WPML {
 		}
 
 		if ( is_post_type_translated( $post_type ) && ( $post_lang = self::get_post_language( $post_ID ) ) ) {
-			$where .= " AND icl_t.language_code = '" . $post_lang ."'";
+			$where .= $wpdb->prepare( " AND icl_t.language_code = %s", $post_lang );
 		}
 
 		return $where;
@@ -2026,12 +2069,12 @@ class GeoDir_Multilingual_WPML {
 		}
 
 		$term_lang = self::get_language_for_element( $term_id, 'tax_' . $taxonomy );
-        if ( ! $term_lang ) {
-            $term_lang = self::get_current_language();
-        }
+		if ( ! $term_lang ) {
+			$term_lang = self::get_current_language();
+		}
 
 		if ( is_taxonomy_translated( $taxonomy ) && is_post_type_translated( $post_type ) && $term_lang ) {
-			$where .= " AND icl_t.language_code = '" . $term_lang . "'";
+			$where .= $wpdb->prepare( " AND icl_t.language_code = %s", $term_lang );
 		}
 
 		return $where;
@@ -2128,7 +2171,7 @@ class GeoDir_Multilingual_WPML {
 		global $wpdb;
 
 		if ( $current_lang = self::get_current_language() ) {
-			$where .= " AND icltr2.language_code = '{$current_lang}' AND ( icltr_comment.language_code IS NULL OR icltr_comment.language_code = icltr2.language_code )";
+			$where .= $wpdb->prepare( " AND icltr2.language_code = %s AND ( icltr_comment.language_code IS NULL OR icltr_comment.language_code = icltr2.language_code )", $current_lang );
 		}
 
 		return $where;
@@ -2209,11 +2252,15 @@ class GeoDir_Multilingual_WPML {
 	public static function copy_from_original_custom_fields( $builtin_custom_fields ) {
 		global $wpdb;
 
-		$trid = filter_input( INPUT_POST, 'trid' );
-		$content_type = filter_input( INPUT_POST, 'content_type' );
-        $excerpt_type = filter_input( INPUT_POST, 'excerpt_type' );
-        $lang = filter_input( INPUT_POST, 'lang' );
-		$post_lang = isset( $_POST[ 'trlang' ] ) ? filter_input( INPUT_POST, 'trlang' ) : self::get_post_language( $trid );
+		$trid = absint( filter_input( INPUT_POST, 'trid' ) );
+		$content_type = sanitize_text_field( (string) filter_input( INPUT_POST, 'content_type' ) );
+		$excerpt_type = sanitize_text_field( (string) filter_input( INPUT_POST, 'excerpt_type' ) );
+		$lang = sanitize_text_field( (string) filter_input( INPUT_POST, 'lang' ) );
+		$post_lang = isset( $_POST[ 'trlang' ] ) ? sanitize_text_field( (string) filter_input( INPUT_POST, 'trlang' ) ) : self::get_post_language( $trid );
+
+		if ( empty( $trid ) || empty( $lang ) ) {
+			return $builtin_custom_fields;
+		}
 
 		$post_id = $wpdb->get_var( $wpdb->prepare( "SELECT element_id FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND language_code=%s", $trid, $lang ) );
 		if ( empty( $post_id ) ) {
@@ -2389,25 +2436,32 @@ class GeoDir_Multilingual_WPML {
 		}
 
 		$posts_prepared = $wpdb->prepare("SELECT post_type, post_status FROM {$wpdb->posts} WHERE ID = %d", array($pidd));
-		list( $post_type, $post_status ) = $wpdb->get_row( $posts_prepared, ARRAY_N );
+		$post_row = $wpdb->get_row( $posts_prepared, ARRAY_N );
+
+		if ( empty( $post_row ) ) {
+			return;
+		}
+
+		list( $post_type, $post_status ) = $post_row;
 
 		// checking - if translation and not saved before
 		if ( isset( $_GET[ 'trid' ] ) && !empty( $_GET[ 'trid' ] ) && $post_status == 'auto-draft' ) {
 			// get source language
 			if ( isset( $_GET[ 'source_lang' ] ) && !empty( $_GET[ 'source_lang' ] ) ) {
-				$src_lang = $_GET[ 'source_lang' ];
+				$src_lang = sanitize_text_field( wp_unslash( $_GET[ 'source_lang' ] ) );
 			} else {
 				$src_lang = self::get_default_language();
 			}
 
 			// get source id
-			$src_id_prepared =  $wpdb->prepare("SELECT element_id FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND language_code=%s", array($_GET['trid'], $src_lang));
+			$get_trid = absint( $_GET['trid'] );
+			$src_id_prepared =  $wpdb->prepare("SELECT element_id FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND language_code=%s", array($get_trid, $src_lang));
 			$src_id = $wpdb->get_var( $src_id_prepared );
 
 			// checking - if set duplicate media
-			if ( get_post_meta( $src_id, '_wpml_media_duplicate', true ) ) {
+			if ( $src_id && get_post_meta( $src_id, '_wpml_media_duplicate', true ) ) {
 				// duplicate media before first save
-				self::duplicate_post_attachments( $pidd, $_GET[ 'trid' ], $src_lang, self::get_language_for_element( $pidd, 'post_' . $post_type ) );
+				self::duplicate_post_attachments( $pidd, $get_trid, $src_lang, self::get_language_for_element( $pidd, 'post_' . $post_type ) );
 			}
 		}
 
@@ -2426,7 +2480,7 @@ class GeoDir_Multilingual_WPML {
 		}
 
 		if ( isset( $_POST[ 'icl_trid' ] ) ) {
-			$icl_trid = $_POST[ 'icl_trid' ];
+			$icl_trid = absint( $_POST[ 'icl_trid' ] );
 		} else {
 			// get trid from database.
 			$icl_trid_prepared = $wpdb->prepare("SELECT trid FROM {$wpdb->prefix}icl_translations WHERE element_id=%d AND element_type = %s", array($pidd, 'post_' . $post_type));
@@ -2526,10 +2580,20 @@ class GeoDir_Multilingual_WPML {
 		$lang        = filter_var( isset( $_GET['lang'] ) ? $_GET['lang'] : '', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 		$source_lang = ! $source_lang && isset( $_GET['post'] ) && $lang !== self::get_default_language() ? self::get_post_source_lang_code( $post->ID ) : $source_lang;
 
-		if ( $source_lang && $source_lang !== $lang ) {
-			$trid = self::get_save_post_trid( $post );
+		// Allow active language codes only.
+		if ( $source_lang && ! self::is_active_language( $source_lang ) ) {
+			$source_lang = '';
+		}
 
-			echo '<input type="hidden" id="geodir_copy_from_original" data-tr_lang="' . self::get_post_language( $post->ID ) . '" data-source_lang="' . $source_lang . '" data-trid="' . $trid . '">';
+		if ( $source_lang && $source_lang !== $lang ) {
+			$trid = absint( self::get_save_post_trid( $post ) );
+			$tr_lang = self::get_post_language( $post->ID );
+
+			if ( $tr_lang && ! self::is_active_language( $tr_lang ) ) {
+				$tr_lang = '';
+			}
+
+			echo '<input type="hidden" id="geodir_copy_from_original" data-tr_lang="' . esc_attr( $tr_lang ) . '" data-source_lang="' . esc_attr( $source_lang ) . '" data-trid="' . esc_attr( $trid ) . '">';
 		}
 	}
 
@@ -2887,7 +2951,7 @@ class GeoDir_Multilingual_WPML {
 					$geodir_permalinks->add_rewrite_rule( "^" . $author_base . "/([^/]+)/$favs_translated_slug/$translated_slug/?$",'index.php?author_name=$matches[1]&gd_favs=1&post_type=' . $post_type, 'top' );
 					$geodir_permalinks->add_rewrite_rule( "^" . $author_base . "/([^/]+)/$favs_translated_slug/$translated_slug/page/?([0-9]{1,})/?$", 'index.php?author_name=$matches[1]&gd_favs=1&post_type=' . $post_type . '&paged=$matches[2]', 'top' );
 
-					$saves_slug_arr[ $favs_translated_slug ] = $favs_translated_slug;
+					$favs_slug_arr[ $favs_translated_slug ] = $favs_translated_slug;
 				}
 			}
 		}
@@ -3131,16 +3195,18 @@ class GeoDir_Multilingual_WPML {
 	 * @since 2.0.0.9
 	 */
 	public static function import_post_before( $gd_post ) {
-		global $gd_wpml_switch_post_lang;
+		global $gd_wpml_switch_post_lang, $gd_wpml_importing_post;
 
 		$gd_wpml_switch_post_lang = -1;
+		$gd_wpml_importing_post = false;
 
 		if ( ! empty( $gd_post['post_type'] ) && is_post_type_translated( $gd_post['post_type'] ) && ( ! empty( $gd_post['wpml_lang'] ) || ! empty( $gd_post['wpml_translation_of'] ) ) ) {
 			$post_id = ! empty( $gd_post['ID'] ) ? absint( $gd_post['ID'] ) : 0;
 			$post_lang = $post_id ? self::get_post_language( $post_id ) : '';
-			$wpml_lang = isset( $gd_post['wpml_lang'] ) ? $gd_post['wpml_lang'] : $post_lang;
+			$wpml_lang = isset( $gd_post['wpml_lang'] ) && is_scalar( $gd_post['wpml_lang'] ) ? sanitize_text_field( $gd_post['wpml_lang'] ) : $post_lang;
 
 			$gd_wpml_switch_post_lang = self::switch_lang( $wpml_lang );
+			$gd_wpml_importing_post = true;
 		}
 	}
 
@@ -3148,21 +3214,25 @@ class GeoDir_Multilingual_WPML {
 	 * @since 2.0.0.9
 	 */
 	public static function import_post_after( $gd_post, $success = false ) {
-		global $gd_wpml_switch_post_lang;
+		global $gd_wpml_switch_post_lang, $gd_wpml_importing_post;
 
 		if ( $gd_wpml_switch_post_lang !== -1 ) {
 			self::switch_lang( $gd_wpml_switch_post_lang );
 		}
+
+		$gd_wpml_switch_post_lang = -1;
+		$gd_wpml_importing_post = false;
 	}
 
 	/**
 	 * @since 2.0.0.9
 	 */
 	public static function save_post_temp_data( $gd_post, $post, $update ) {
-		global $sitepress, $gd_wpml_switch_post_lang;
+		global $sitepress, $gd_wpml_importing_post;
 
-		if ( $gd_wpml_switch_post_lang !== -1 && ! empty( $gd_post['post_type'] ) && ! empty( $post->ID ) && $gd_post['post_type'] == $post->post_type && is_post_type_translated( $gd_post['post_type'] ) ) {
-			if ( ! empty( $gd_post['wpml_translation_of'] ) && ( $translation_of = absint( $gd_post['wpml_translation_of'] ) ) ) {
+		// WPML translation details from the posted data are only allowed during the listings import.
+		if ( ! empty( $gd_wpml_importing_post ) && ! empty( $gd_post['post_type'] ) && ! empty( $post->ID ) && $gd_post['post_type'] == $post->post_type && is_post_type_translated( $gd_post['post_type'] ) ) {
+			if ( ! empty( $gd_post['wpml_translation_of'] ) && ( $translation_of = absint( $gd_post['wpml_translation_of'] ) ) && current_user_can( 'edit_post', $translation_of ) && current_user_can( 'edit_post', $post->ID ) ) {
 				$source_lang = self::get_post_language( $translation_of );
 				$post_lang = self::get_post_language( $post->ID );
 				$trid = $sitepress->get_element_trid( $translation_of, 'post_' . $gd_post['post_type'] );
@@ -3181,6 +3251,23 @@ class GeoDir_Multilingual_WPML {
 		}
 
 		return $gd_post;
+	}
+
+	/**
+	 * Prevent non-admin users from setting WPML import fields via frontend listing submission.
+	 *
+	 * @since 2.3.12
+	 *
+	 * @param array $fields    Protected fields.
+	 * @param array $post_data Posted data.
+	 * @return array Protected fields.
+	 */
+	public static function save_post_protected_fields( $fields, $post_data = array() ) {
+		if ( ! is_array( $fields ) ) {
+			$fields = array();
+		}
+
+		return array_merge( $fields, array( 'wpml_lang', 'wpml_translation_of', 'wpml_is_duplicate' ) );
 	}
 
 	/**
@@ -3207,13 +3294,13 @@ class GeoDir_Multilingual_WPML {
 	public static function wpml_current_language( $lang = null ) {
 		global $sitepress;
 
-		if ( ! empty( $_POST['action'] ) && $_POST['action'] == 'nf_ajax_submit' && ! empty( $_POST['formData'] ) && wp_doing_ajax() ) {
+		if ( ! empty( $_POST['action'] ) && $_POST['action'] == 'nf_ajax_submit' && ! empty( $_POST['formData'] ) && is_string( $_POST['formData'] ) && wp_doing_ajax() ) {
 			$form_data = json_decode( $_POST['formData'], TRUE  );
 			if ( empty( $form_data ) ) {
 				$form_data = json_decode( stripslashes( $_POST['formData'] ), TRUE  );
 			}
 
-			if ( ! empty( $form_data ) && is_array( $form_data ) && ! empty( $form_data['settings']['siteLocale'] ) && self::is_geodirectory_ninja_form( $form_data ) ) {
+			if ( ! empty( $form_data ) && is_array( $form_data ) && ! empty( $form_data['settings']['siteLocale'] ) && is_string( $form_data['settings']['siteLocale'] ) && self::is_geodirectory_ninja_form( $form_data ) ) {
 				$_lang = $sitepress->get_language_code_from_locale( $form_data['settings']['siteLocale'] );
 
 				if ( $_lang ) {
@@ -3233,8 +3320,8 @@ class GeoDir_Multilingual_WPML {
 	 * @return bool True if GeoDirectory form else False.
 	 */
 	public static function is_geodirectory_ninja_form( $form_data ) {
-		$key = ! empty( $form_data['settings']['key'] ) ? $form_data['settings']['key'] : null;
-		$check = $key && in_array( $key, array( 'geodirectory_contact', 'geodirectory_claim' ) ) ? true : false;
+		$key = ! empty( $form_data['settings']['key'] ) && is_scalar( $form_data['settings']['key'] ) ? (string) $form_data['settings']['key'] : null;
+		$check = $key && in_array( $key, array( 'geodirectory_contact', 'geodirectory_claim' ), true ) ? true : false;
 
 		return apply_filters( 'wpml_is_geodirectory_ninja_form', $check, $key, $form_data );
 	}
@@ -3321,7 +3408,7 @@ class GeoDir_Multilingual_WPML {
 			return isset( $fallback_terms[ $term ] ) ? [ $term, $fallback_terms[ $term ] ] : $term;
 		};
 
-		$taxonomy = $query_args['tax_query'][0]['taxonomy'];
+		$taxonomy = ! empty( $query_args['tax_query'][0]['taxonomy'] ) ? $query_args['tax_query'][0]['taxonomy'] : '';
 
 		if ( $taxonomy && self::include_term_children( $query_args ) ) {
 			$mergeChildren = function ( $term ) use ( $taxonomy ) {

@@ -52,6 +52,9 @@ function geodir_multilingual_on_deactivate() {
 }
 add_action( 'geodir_multilingual_activate', 'geodir_multilingual_on_deactivate' );
 
+// The class activation hook is registered on "wpml_loaded" which is too late during plugin activation.
+register_activation_hook( __FILE__, 'geodir_multilingual_on_deactivate' );
+
 /**
  * Begins execution of the plugin.
  *

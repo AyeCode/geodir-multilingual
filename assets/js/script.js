@@ -5,12 +5,14 @@ jQuery(function($) {
         });
     }
     if ($('#geodir_copy_from_original').length && $('input#icl_cfo').length) {
-        var lang, trid;
-        lang = $('#geodir_copy_from_original').data('source_lang');
-        trlang = $('#geodir_copy_from_original').data('tr_lang');
-        trid = $('#geodir_copy_from_original').data('trid');
-        if (lang && trid) {
-            $("input#icl_cfo").attr('onclick', 'geodir_multilingual_wpml_copy_from_original(this, \'' + lang + '\', ' + trid + ', \'' + trlang + '\')');
+        var lang, trid, trlang;
+        lang = String($('#geodir_copy_from_original').data('source_lang') || '');
+        trlang = String($('#geodir_copy_from_original').data('tr_lang') || '');
+        trid = parseInt($('#geodir_copy_from_original').data('trid'), 10);
+        if (lang && trid > 0) {
+            $("input#icl_cfo").removeAttr('onclick').on('click', function(e) {
+                return geodir_multilingual_wpml_copy_from_original(this, lang, trid, trlang);
+            });
         }
     }
 
@@ -59,7 +61,7 @@ function geodir_multilingual_wpml_duplicate(el, e) {
         },
         success: function(res, status, xhr) {
             if (typeof res == 'object' && res) {
-                if (res.data.message) {
+                if (res.data && res.data.message) {
                     alert(res.data.message);
                 }
                 if (res.success) {
@@ -68,7 +70,7 @@ function geodir_multilingual_wpml_duplicate(el, e) {
                 }
             }
         }
-    }).complete(function(xhr, status) {
+    }).always(function(xhr, status) {
         jQuery('.fa-spin', $table).hide();
         $btn.removeAttr('disabled');
     });
@@ -102,7 +104,7 @@ function geodir_multilingual_wpml_remove_duplicate(el, e) {
         },
         success: function(res, status, xhr) {
             if (typeof res == 'object' && res) {
-                if (res.data.message) {
+                if (res.data && res.data.message) {
                     alert(res.data.message);
                 }
                 if (res.success) {
@@ -115,7 +117,7 @@ function geodir_multilingual_wpml_remove_duplicate(el, e) {
                 }
             }
         }
-    }).complete(function(xhr, status) {
+    }).always(function(xhr, status) {
         jQuery('.fa-spin', $parent).hide();
         $el.removeAttr('disabled');
     });
@@ -134,7 +136,15 @@ function geodir_multilingual_wpml_copy_from_original(el, lang, trid, trlang) {
         type: "POST",
         dataType: 'json',
         url: icl_ajx_url,
-        data: "icl_ajx_action=copy_from_original&lang=" + lang + '&trid=' + trid + '&content_type=' + content_type + '&excerpt_type=' + excerpt_type + '&_icl_nonce=' + jQuery('#_icl_nonce_cfo_' + trid).val() + '&trlang=' + trlang,
+        data: {
+            icl_ajx_action: 'copy_from_original',
+            lang: lang,
+            trid: trid,
+            content_type: content_type,
+            excerpt_type: excerpt_type,
+            _icl_nonce: jQuery('#_icl_nonce_cfo_' + parseInt(trid, 10)).val(),
+            trlang: trlang
+        },
         success: function(res) {
             if (res.error) {
                 alert(res.error);
