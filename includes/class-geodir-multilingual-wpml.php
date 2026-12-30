@@ -2250,29 +2250,33 @@ class GeoDir_Multilingual_WPML {
 	public static function copy_from_original_custom_fields( $builtin_custom_fields ) {
 		global $wpdb;
 
-		$trid = absint( filter_input( INPUT_POST, 'trid' ) );
-		$content_type = sanitize_text_field( (string) filter_input( INPUT_POST, 'content_type' ) );
-		$excerpt_type = sanitize_text_field( (string) filter_input( INPUT_POST, 'excerpt_type' ) );
-		$lang = sanitize_text_field( (string) filter_input( INPUT_POST, 'lang' ) );
-		$post_lang = isset( $_POST[ 'trlang' ] ) ? sanitize_text_field( (string) filter_input( INPUT_POST, 'trlang' ) ) : self::get_post_language( $trid );
+		$trid         = absint( filter_input( INPUT_POST, 'trid' ) );
+		$lang         = sanitize_text_field( (string) filter_input( INPUT_POST, 'lang' ) );
 
 		if ( empty( $trid ) || empty( $lang ) ) {
 			return $builtin_custom_fields;
 		}
 
-		$post_id = $wpdb->get_var( $wpdb->prepare( "SELECT element_id FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND language_code=%s", $trid, $lang ) );
-		if ( empty( $post_id ) ) {
-			return $builtin_custom_fields;
-		}
+		$post_id   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT element_id FROM {$wpdb->prefix}icl_translations WHERE trid=%d AND language_code=%s", $trid, $lang ) );
+		$post_type = $post_id > 0 ? get_post_type( $post_id ) : '';
 
-		$post_type = get_post_type( $post_id );
 		if ( ! geodir_is_gd_post_type( $post_type ) ) {
 			return $builtin_custom_fields;
 		}
 
 		$gd_post = geodir_get_post_info( $post_id );
+
 		if ( empty( $gd_post ) ) {
 			return $builtin_custom_fields;
+		}
+
+		$content_type = sanitize_text_field( filter_input( INPUT_POST, 'content_type' ) );
+		$excerpt_type = sanitize_text_field( filter_input( INPUT_POST, 'excerpt_type' ) );
+		$target_post  = (int) filter_input( INPUT_POST, 'target_post_id', FILTER_SANITIZE_NUMBER_INT );
+		$post_lang    = self::copy_target_language( $target_post );
+
+		if ( ! $post_lang ) {
+			$post_lang = self::get_post_language( $trid );
 		}
 
 		$custom_fields  = geodir_post_custom_fields( '', 'all', $post_type );
@@ -2294,7 +2298,8 @@ class GeoDir_Multilingual_WPML {
 
 			switch ( $field_type ) {
 				case 'categories':
-					$taxonomy = $post_type . 'category';
+					$taxonomy    = $post_type . 'category';
+					$editor_name = 'tax_input[' . $post_type . 'category]';
 					$cat_display_type = ! empty( $extra_fields['cat_display_type'] ) ? $extra_fields['cat_display_type'] : 'multiselect';
 					$value = ! empty( $gd_post->{$name} ) ? $gd_post->{$name} : '';
 
@@ -2315,7 +2320,7 @@ class GeoDir_Multilingual_WPML {
 					}
 
 					$fields[ $name ] = array(
-						'editor_name' => $taxonomy,
+						'editor_name' => $editor_name,
 						'editor_type' => $editor_type,
 						'value'       => $value
 					);
@@ -2350,7 +2355,7 @@ class GeoDir_Multilingual_WPML {
 
 					foreach ( $address_fields as $key ) {
 						$fields[ $key ] = array(
-							'editor_name' => 'address_' . $key,
+							'editor_name' => $key,
 							'editor_type' => 'text',
 							'value'       => isset ( $gd_post->{$key} ) ? $gd_post->{$key} : ''
 						);
@@ -2377,8 +2382,15 @@ class GeoDir_Multilingual_WPML {
 					} else {
 						$editor_type = 'text';
 					}
+
+					$editor_name = $name;
+
+					if ( $field_type == 'tags' ) {
+						$editor_name = 'newtag[' . $post_type . '_tags' . ']';
+					}
+
 					$fields[ $name ] = array(
-						'editor_name' => $name,
+						'editor_name' => $editor_name,
 						'editor_type' => $editor_type,
 						'value'       => isset ( $gd_post->{$name} ) ? $gd_post->{$name} : ''
 					);
@@ -2393,6 +2405,25 @@ class GeoDir_Multilingual_WPML {
 		}
 
 		return $builtin_custom_fields;
+	}
+
+	public static function copy_target_language( $target_post ) {
+		global $sitepress;
+
+		if ( ! $target_post ) {
+			return null;
+		}
+
+		$active = $sitepress->get_active_languages();
+		$posted = filter_input( INPUT_POST, 'target_lang' );
+
+		if ( is_string( $posted ) && array_key_exists( $posted, $active ) ) {
+			return $posted;
+		}
+
+		$stored = $sitepress->get_language_for_element( $target_post, 'post_' . get_post_type( $target_post ) );
+
+		return is_string( $stored ) && array_key_exists( $stored, $active ) ? $stored : null;
 	}
 
 	public static function translate_slug( $slug, $post_type, $language_code ) {
