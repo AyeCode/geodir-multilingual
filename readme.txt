@@ -48,6 +48,9 @@ Following WPML addons are supported with WPML premium version.
 
 == Changelog ==
 
+= 2.3.13 - TBD =
+* Copy content from English option is not working with WPML 6.x - FIXED
+
 = 2.3.12 - 2026-12-10 =
 * Show dismissible admin notice recommending GeoDirectory Multilingual when WPML is active - ADDED
 * Category and tag links show untranslated CPT slug in translated languages - FIXED

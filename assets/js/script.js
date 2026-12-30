@@ -135,15 +135,16 @@ function geodir_multilingual_wpml_copy_from_original(el, lang, trid, trlang) {
     jQuery.ajax({
         type: "POST",
         dataType: 'json',
-        url: icl_ajx_url,
+        url: geodir_params.ajax_url,
         data: {
-            icl_ajx_action: 'copy_from_original',
+            action: 'wpml_ajx_copy_from_original',
             lang: lang,
             trid: trid,
             content_type: content_type,
             excerpt_type: excerpt_type,
-            _icl_nonce: jQuery('#_icl_nonce_cfo_' + parseInt(trid, 10)).val(),
-            trlang: trlang
+            target_post_id: WPML_core.sanitize(jQuery('#post_ID').val()),
+            target_lang: WPML_core.sanitize(jQuery('#icl_post_language').val() || trlang),
+            _icl_nonce: WPML_core.sanitize(jQuery('#_icl_nonce_cfo_' + trid).val()),
         },
         success: function(res) {
             if (res.error) {
@@ -254,19 +255,17 @@ function geodir_multilingual_wpml_copy_from_original(el, lang, trid, trlang) {
                                 } else {
                                     var $field = jQuery('#' + name);
                                 }
-                                $field.val(value);
                                 if (value) {
-                                    i = '1';
                                     GeoDir_Business_Hours.init({
                                         'field': 'business_hours',
                                         'value': value,
-                                        'json': '"' + value + '"',
                                         'offset': ''
                                     });
+                                    jQuery('[data-argument="business_hours_f_active"] input[value="1"]').prop('checked', true).trigger('change');
                                 } else {
-                                    i = '0';
+                                    jQuery('[data-argument="business_hours_f_active"] input[value="0"]').prop('checked', false).trigger('change');
                                 }
-                                jQuery('#' + name + '_f_active_' + i).prop('checked', true).trigger('change');
+                                $field.val(value);
                             } else {
                                 if (jQuery('[name="' + name + '"]').length) {
                                     jQuery('[name="' + name + '"]').val(value);
@@ -286,18 +285,30 @@ function geodir_multilingual_wpml_copy_from_original(el, lang, trid, trlang) {
                     $form.find('select').trigger("change.select2");
 
                     if (jQuery('[name="latitude"]').val() && jQuery('[name="longitude"]').val()) {
+                        user_address = true;
                         if (window.gdMaps == 'google') {
                             latlon = new google.maps.LatLng(jQuery('[name="latitude"]').val(), jQuery('[name="longitude"]').val());
                             jQuery.goMap.map.setCenter(latlon);
                             updateMarkerPosition(latlon);
                             centerMarker();
+                            google.maps.event.trigger(baseMarker, 'dragend');
                         } else if (window.gdMaps == 'osm') {
                             latlon = new L.latLng(jQuery('[name="latitude"]').val(), jQuery('[name="longitude"]').val());
                             jQuery.goMap.map.setView(latlon, jQuery.goMap.map.getZoom());
                             updateMarkerPositionOSM(latlon);
                             centerMarker();
+                            baseMarker.fireEvent('dragend');
                         }
+                        setTimeout(function () {
+                            if (window.gdMaps == 'google') {
+                                google.maps.event.trigger(baseMarker, 'dragend');
+                            } else if (window.gdMaps == 'osm') {
+                                baseMarker.fireEvent('dragend');
+                            }
+                        }, 1600);
                     }
+                    jQuery('.ajaxtag .tagadd').trigger('click');
+                    geodir_populate_default_category_input();
 
                     jQuery('body').trigger('geodir_multilingual_wpml_field_copied', res, $form);
                 } catch (err) {
