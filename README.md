@@ -17,7 +17,7 @@ The plugin allows running your directory fully multilingual with [GeoDirectory](
 ### Minimum Requirements ###
 
 * WordPress 6.0 or later
-* GeoDirectory 2.3 or later - https://wordpress.org/plugins/geodirectory/
+* GeoDirectory 2.8.150 or later - https://wordpress.org/plugins/geodirectory/
 * WPML 5.0 or later - https://wpml.org/
 
 GeoDirectory Multilingual supports all three WPML versions (Multilingual Blog, Multilingual CMS & Multilingual Agency).

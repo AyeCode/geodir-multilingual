@@ -11,7 +11,7 @@
  * Plugin Name:       GeoDirectory Multilingual
  * Plugin URI:        https://wpgeodirectory.com/downloads/wpml-multilingual/
  * Description:       Allows running your directory fully multilingual with GeoDirectory and WPML.
- * Version:           2.3.12
+ * Version:           2.3.13
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            AyeCode Ltd
@@ -30,11 +30,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'GEODIR_MULTILINGUAL_VERSION' ) ) {
-	define( 'GEODIR_MULTILINGUAL_VERSION', '2.3.12' );
+	define( 'GEODIR_MULTILINGUAL_VERSION', '2.3.13' );
 }
 
 if ( ! defined( 'GEODIR_MULTILINGUAL_MIN_CORE' ) ) {
-	define( 'GEODIR_MULTILINGUAL_MIN_CORE', '2.3' );
+	define( 'GEODIR_MULTILINGUAL_MIN_CORE', '2.8.150' );
 }
 
 /**
