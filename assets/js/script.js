@@ -263,7 +263,7 @@ function geodir_multilingual_wpml_copy_from_original(el, lang, trid, trlang) {
                                     });
                                     jQuery('[data-argument="business_hours_f_active"] input[value="1"]').prop('checked', true).trigger('change');
                                 } else {
-                                    jQuery('[data-argument="business_hours_f_active"] input[value="0"]').prop('checked', false).trigger('change');
+                                    jQuery('[data-argument="business_hours_f_active"] input[value="0"]').prop('checked', true).trigger('change');
                                 }
                                 $field.val(value);
                             } else {
@@ -296,7 +296,7 @@ function geodir_multilingual_wpml_copy_from_original(el, lang, trid, trlang) {
                             latlon = new L.latLng(jQuery('[name="latitude"]').val(), jQuery('[name="longitude"]').val());
                             jQuery.goMap.map.setView(latlon, jQuery.goMap.map.getZoom());
                             updateMarkerPositionOSM(latlon);
-                            centerMarker();
+                            baseMarker.setLatLng(latlon);
                             baseMarker.fireEvent('dragend');
                         }
                         setTimeout(function () {
